@@ -574,9 +574,11 @@ function drawDirChart(){
   const canvas = document.getElementById("chartDir");
   const {ctx,w,h} = setupCanvas(canvas);
   const pad = {left:26, right:8, top:6, bottom:16};
+  // データ点は frac = avd/360 で描画される（北=0/下端 → 東=90 → 南=180 → 西=270 → 北=360/上端）ため、
+  // 目盛りラベルもこれと同じ並び（frac値と方角の対応）に合わせる必要がある。
   const yTicks = [
-    {frac:1, label:"北"}, {frac:0.75,label:"東"}, {frac:0.5,label:"南"},
-    {frac:0.25,label:"西"}, {frac:0, label:"北"}
+    {frac:1, label:"北"}, {frac:0.75,label:"西"}, {frac:0.5,label:"南"},
+    {frac:0.25,label:"東"}, {frac:0, label:"北"}
   ];
   drawChartFrame(ctx, w, h, pad, yTicks);
   const win = getChartWindow();

@@ -267,15 +267,6 @@ const els = {
   rangeInfo: document.getElementById("rangeInfo"),
 };
 
-drawTicks();
-initSettingsUI();
-els.stationName.textContent = state.name;
-syncChartPanelHeights();
-loadBufferCache(); // まず前回のデータ（グラフ込み）を即表示
-fetchLatest();      // 現在値だけを高速取得してすぐ更新
-redrawAll();
-startPolling();     // 以後はグラフ込みの全データ取得を定期的に実施
-
 // コンパスの入っているパネル（compassPanel）の実際の高さを測り、
 // 3つのグラフパネル（.chart-panel）の高さをそれに合わせる
 function syncChartPanelHeights(){
@@ -683,6 +674,18 @@ function drawLine(ctx, points, tMin, tMax, vMin, vMax, w, h, pad, color){
 }
 
 window.addEventListener("resize", () => { syncChartPanelHeights(); redrawAll(); });
+
+// 初期化処理は必ずスクリプトの末尾に置くこと。途中に置くと、それより後ろで
+// 定義された const（CHART_WINDOW_MS や AXIS_FONT など）が未初期化のまま参照され、
+// 前回データがキャッシュ済みの再訪問時だけスクリプト全体が停止してグラフが描画されなくなる。
+drawTicks();
+initSettingsUI();
+els.stationName.textContent = state.name;
+syncChartPanelHeights();
+loadBufferCache(); // まず前回のデータ（グラフ込み）を即表示
+fetchLatest();      // 現在値だけを高速取得してすぐ更新
+redrawAll();
+startPolling();     // 以後はグラフ込みの全データ取得を定期的に実施
 </script>
 </body>
 </html>

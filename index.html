@@ -526,11 +526,15 @@ function setupCanvas(canvas){
   return { ctx, w: cssWidth, h: cssHeight };
 }
 
+const AXIS_FONT = "bold 14px system-ui, sans-serif";
+
 function drawChartFrame(ctx, w, h, pad, yTicks){
   ctx.clearRect(0,0,w,h);
   ctx.strokeStyle = "#263048";
   ctx.fillStyle = "#eae6da";
-  ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.font = AXIS_FONT;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
   ctx.lineWidth = 1;
   yTicks.forEach(t => {
     const y = pad.top + (1 - t.frac) * (h - pad.top - pad.bottom);
@@ -538,7 +542,7 @@ function drawChartFrame(ctx, w, h, pad, yTicks){
     ctx.moveTo(pad.left, y);
     ctx.lineTo(w - pad.right, y);
     ctx.stroke();
-    ctx.fillText(t.label, 2, y + 3);
+    ctx.fillText(t.label, 2, y);
   });
 }
 
@@ -549,13 +553,18 @@ function xPos(t, tMin, tMax, w, pad){
 
 function drawTimeLabels(ctx, w, h, pad, tMin, tMax){
   ctx.fillStyle = "#eae6da";
-  ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.font = AXIS_FONT;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "bottom";
   const steps = 4;
   for (let i=0;i<=steps;i++){
     const t = tMin + (tMax - tMin) * (i/steps);
     const x = xPos(t, tMin, tMax, w, pad);
     const label = new Date(t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
-    ctx.fillText(label, Math.min(Math.max(x-16,pad.left), w-pad.right-30), h - 4);
+    const tw = ctx.measureText(label).width;
+    // 目盛り位置を中心に置きつつ、左右端でグラフ外にはみ出さないよう収める
+    const lx = Math.min(Math.max(x - tw/2, pad.left), w - pad.right - tw);
+    ctx.fillText(label, lx, h - 2);
   }
 }
 
@@ -573,7 +582,7 @@ function drawEmptyCharts(){
 function drawDirChart(){
   const canvas = document.getElementById("chartDir");
   const {ctx,w,h} = setupCanvas(canvas);
-  const pad = {left:26, right:8, top:6, bottom:16};
+  const pad = {left:40, right:8, top:10, bottom:22};
   // データ点は frac = avd/360 で描画される（北=0/下端 → 東=90 → 南=180 → 西=270 → 北=360/上端）ため、
   // 目盛りラベルもこれと同じ並び（frac値と方角の対応）に合わせる必要がある。
   const yTicks = [
@@ -602,7 +611,7 @@ function drawDirChart(){
 function drawSpeedChart(){
   const canvas = document.getElementById("chartSpeed");
   const {ctx,w,h} = setupCanvas(canvas);
-  const pad = {left:26, right:8, top:6, bottom:16};
+  const pad = {left:40, right:8, top:10, bottom:22};
   const win = getChartWindow();
   if (!win){
     drawChartFrame(ctx,w,h,pad,[{frac:1,label:""},{frac:0,label:"0"}]);
@@ -630,7 +639,7 @@ function drawSpeedChart(){
 function drawVoltChart(){
   const canvas = document.getElementById("chartVolt");
   const {ctx,w,h} = setupCanvas(canvas);
-  const pad = {left:32, right:8, top:6, bottom:16};
+  const pad = {left:40, right:8, top:10, bottom:22};
   const win = getChartWindow();
   if (!win){
     drawChartFrame(ctx,w,h,pad,[{frac:1,label:""},{frac:0,label:""}]);

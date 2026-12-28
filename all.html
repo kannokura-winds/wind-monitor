@@ -39,7 +39,7 @@
   svg.compass{ width: 92px; height: 92px; flex: 0 0 auto; }
   .dial-face{ fill: var(--dial); }
   .dial-ring{ fill:none; stroke: var(--dial-line); stroke-width:2; }
-  .dir-label{ fill:#1c2537; font-size:20px; font-weight:800; }
+  .dir-label{ fill:#1c2537; font-size:44px; font-weight:800; }
   .needle{ transition: transform 0.6s; transform-origin: 150px 150px; }
   .needle-arrow{ fill: var(--brass); }
   .hub{ fill: var(--navy-deep); stroke: var(--brass); stroke-width:3; }
@@ -132,12 +132,13 @@ function compassSvg(){
   <svg class="compass" viewBox="0 0 300 300" aria-hidden="true">
     <circle class="dial-face" cx="150" cy="150" r="140"/>
     <circle class="dial-ring" cx="150" cy="150" r="140"/>
-    <text class="dir-label" x="150" y="44" text-anchor="middle">北</text>
-    <text class="dir-label" x="258" y="158" text-anchor="middle">東</text>
-    <text class="dir-label" x="150" y="272" text-anchor="middle">南</text>
-    <text class="dir-label" x="42" y="158" text-anchor="middle">西</text>
     <g class="needle"><polygon class="needle-arrow" points="150,46 136,168 150,148 164,168"/></g>
     <circle class="hub" cx="150" cy="150" r="16"/>
+    <!-- 方角の文字は、針と重なっても読めるように針より手前に描く -->
+    <text class="dir-label" x="150" y="60" text-anchor="middle">北</text>
+    <text class="dir-label" x="256" y="166" text-anchor="middle">東</text>
+    <text class="dir-label" x="150" y="272" text-anchor="middle">南</text>
+    <text class="dir-label" x="44" y="166" text-anchor="middle">西</text>
   </svg>`;
 }
 

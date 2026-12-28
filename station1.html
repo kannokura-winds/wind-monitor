@@ -43,17 +43,16 @@
   .info-row-val .unit{ font-size:12px; color: var(--ink); font-weight:700; margin-left:2px; }
   .info-row-val .chg-stop{ font-size:11px; font-weight:800; color: var(--caution); margin-left:6px; }
   .dial-wrap{ display:flex; justify-content:center; margin: 0; }
-  svg#compass{ width: 110px; max-width: 110px; height:auto; flex: 0 0 auto; }
+  svg#compass{ width: 124px; max-width: 124px; height:auto; flex: 0 0 auto; }
   .dial-face{ fill: var(--dial); }
   .dial-ring{ fill:none; stroke: var(--dial-line); }
   .tick-major{ stroke:#2b3648; stroke-width:2.5; }
   .tick-minor{ stroke:#2b3648; stroke-width:1.2; opacity:0.6; }
   /* コンパス内の文字は明るいダイヤル盤(--dial)の上に乗るため、白ではなく濃色のまま高コントラストを維持 */
-  .dir-label{ fill:#1c2537; font-size:16px; font-weight:800; font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+  .dir-label{ fill:#1c2537; font-size:36px; font-weight:800; font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
   .needle{ transition: transform 0.6s cubic-bezier(.34,1.4,.64,1); transform-origin: 150px 150px; }
   .needle-arrow{ fill: var(--brass); }
   .hub{ fill: var(--navy-deep); stroke: var(--brass); stroke-width:2; }
-  .center-deg{ fill:#1c2537; font-size:19px; font-weight:800; font-family: system-ui, sans-serif; }
   .dir-word{ text-align:center; font-size:14px; font-weight:700; color: var(--ink); margin-top: 2px; }
   .dir-word b{ color: var(--ink); font-size:16px; }
   .speed-row{ display:flex; align-items:flex-end; justify-content:center; gap:10px; margin-top: 14px; }
@@ -121,18 +120,18 @@
             <circle class="dial-ring" cx="150" cy="150" r="140" stroke-width="2"/>
             <circle class="dial-ring" cx="150" cy="150" r="118" stroke-width="1"/>
             <g id="ticks"></g>
-            <text class="dir-label" x="150" y="36" text-anchor="middle">北</text>
-            <text class="dir-label" x="264" y="158" text-anchor="middle">東</text>
-            <text class="dir-label" x="150" y="280" text-anchor="middle">南</text>
-            <text class="dir-label" x="36" y="158" text-anchor="middle">西</text>
             <g class="needle" id="needle">
               <polygon class="needle-arrow" points="150,36 138,168 150,148 162,168"/>
             </g>
             <circle class="hub" cx="150" cy="150" r="15"/>
-            <text class="center-deg" x="150" y="196" text-anchor="middle" id="degText">--°</text>
+            <!-- 方角の文字は、針と重なっても読めるように針より手前に描く -->
+            <text class="dir-label" x="150" y="67" text-anchor="middle">北</text>
+            <text class="dir-label" x="246" y="163" text-anchor="middle">東</text>
+            <text class="dir-label" x="150" y="259" text-anchor="middle">南</text>
+            <text class="dir-label" x="54" y="163" text-anchor="middle">西</text>
           </svg>
         </div>
-        <div class="dir-word">平均風向 <b id="cardinalWord">--</b> から</div>
+        <div class="dir-word">平均風向<br><b id="cardinalWord">--</b> <b id="degText">--°</b> から</div>
       </div>
 
       <div class="info-col">

@@ -67,6 +67,9 @@
   .badge.good{ background: rgba(63,157,111,0.18); color: var(--good); border:1px solid rgba(63,157,111,0.4);}
   .badge.caution{ background: rgba(217,147,47,0.18); color: var(--caution); border:1px solid rgba(217,147,47,0.4);}
   .badge.alert{ background: rgba(201,79,62,0.18); color: var(--alert); border:1px solid rgba(201,79,62,0.4);}
+  .badge.none{ background: rgba(154,163,178,0.15); color: #9aa3b2; border:1px solid rgba(154,163,178,0.35);}
+  #compassPanel.stale .top-row{ opacity: 0.45; }  /* 古いデータは薄く表示 */
+  #compassPanel.stale .station-time{ color: var(--caution); }
   .chart-title{ display:flex; justify-content: space-between; align-items:baseline; margin-bottom: 4px; }
   .chart-title h4{ margin:0; font-size: 14px; letter-spacing:0.04em; color: var(--brass); font-weight:800; }
   .legend{ display:flex; gap:10px; font-size:12px; font-weight:700; color: var(--ink); }
@@ -241,6 +244,7 @@
 <script>
 // 局2（荒谷山）用のページ。index.html（局3）と設定・キャッシュが混ざらないよう、保存キーを別にしている
 const CHART_WINDOW_MS = 10 * 60 * 60 * 1000; // グラフに表示する期間（10時間固定）
+const STALE_MS = 20 * 60 * 1000; // これより古いデータは「更新が止まっている」とみなす（all.html と同じ）
 
 const DEFAULTS = {
   name: "荒谷山テイクオフ",
@@ -256,6 +260,7 @@ const DEFAULTS = {
 const state = loadSettings();
 let unit = "ms";
 let pollTimer = null;
+let latestShown = null; // 現在値パネルに表示中のデータ（古くなったかの判定用）
 let buffer = []; // [{t, mxs, avs, avd, bat, rssi, tmp, chg}]  ascending by time
 
 const els = {
@@ -339,7 +344,7 @@ function numOrNull(v){
 
 function parseAmbientTime(s){
   const m = String(s).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
-  if (!m) return Date.now();
+  if (!m) return null; // 日時が読めないデータを「今」のデータとして扱わない
   return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]).getTime();
 }
 
@@ -364,6 +369,7 @@ async function fetchLatest(){
       tmp: numOrNull(r.tmp),   // 電池温度（新ノードのみ）
       chg: numOrNull(r.chg),   // 1=充電許可 / 0=充電停止（新ノードのみ）
     };
+    if (latest.t === null) return;
     updateInfoPanel(latest);
     setStatus(true, "現在値を表示中（グラフ読み込み中…）");
   }catch(err){
@@ -393,7 +399,7 @@ async function fetchData(){
       rssi: r.d5 !== undefined && r.d5 !== null && r.d5 !== "" ? Number(r.d5) : null,
       tmp: numOrNull(r.d6),    // 電池温度の5分平均（新ノードのみ）
       chg: numOrNull(r.d7),    // 充電状態（新ノードのみ）
-    })).sort((a,b) => a.t - b.t);
+    })).filter(p => p.t !== null).sort((a,b) => a.t - b.t);
 
     saveBufferCache(); // 次回アクセス時に即表示できるよう保存
     setStatus(true);
@@ -489,11 +495,23 @@ function updateInfoPanel(latest){
   }
   syncChartPanelHeights(); // 電池温度の行の表示・非表示でコンパス側の高さが変わるため合わせ直す
 
-  const level = classify(latest.avs);
+  latestShown = latest;
+  updateFreshness();
+}
+
+// 表示中のデータの古さを見て、風の評価と時刻の表示を決める。
+// 古いデータのときは風の評価を出さない（今の風と誤解されないように）。
+// 通信が切れて新しいデータが来ないときも古さに気づけるよう、定期的にも呼び出す。
+function updateFreshness(){
+  if (!latestShown) return;
+  const stale = Date.now() - latestShown.t > STALE_MS;
+  document.getElementById("compassPanel").classList.toggle("stale", stale);
+
+  const level = stale ? { cls: "none", label: "更新停止中" } : classify(latestShown.avs);
   els.badge.className = "badge " + level.cls;
   els.badge.textContent = level.label;
 
-  els.stationTime.textContent = "最終更新: " + new Date(latest.t).toLocaleString("ja-JP");
+  els.stationTime.textContent = (stale ? "最終受信: " : "最終更新: ") + new Date(latestShown.t).toLocaleString("ja-JP");
 }
 
 function classify(speedMs){
@@ -705,6 +723,7 @@ function drawLine(ctx, points, tMin, tMax, vMin, vMax, w, h, pad, color){
 }
 
 window.addEventListener("resize", () => { syncChartPanelHeights(); redrawAll(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) updateFreshness(); });
 
 // 初期化処理は必ずスクリプトの末尾に置くこと。途中に置くと、それより後ろで
 // 定義された const（CHART_WINDOW_MS や AXIS_FONT など）が未初期化のまま参照され、
@@ -717,6 +736,7 @@ loadBufferCache(); // まず前回のデータ（グラフ込み）を即表示
 fetchLatest();      // 現在値だけを高速取得してすぐ更新
 redrawAll();
 startPolling();     // 以後はグラフ込みの全データ取得を定期的に実施
+setInterval(updateFreshness, 30 * 1000); // 通信できない間も、古くなったら表示を切り替える
 </script>
 </body>
 </html>

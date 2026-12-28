@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>風の計器盤 | 全地点 | Wind Monitor</title>
+<script data-goatcounter="https://kannnokurawind.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+<style>
+  :root{
+    --navy: #17202e; --navy-deep: #0e1420; --dial: #f2ede1; --dial-line: #2b3648;
+    --brass: #c9a961;
+    --calm: #6fa8c9; --good: #3f9d6f; --caution: #d9932f; --alert: #c94f3e;
+    --ink: #eae6da; --ink-dim: #9aa3b2;
+  }
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html{ background: var(--navy-deep); }
+  body{ min-height: 100vh; }
+  html, body{ margin:0; padding:0; min-height:100%;
+    background: radial-gradient(ellipse at 50% -10%, #223049 0%, var(--navy) 45%, var(--navy-deep) 100%);
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", system-ui, sans-serif;
+    color: var(--ink); }
+  .app{ max-width: 1100px; margin: 0 auto; padding: 12px 12px 20px; }
+  header{ display:flex; justify-content: space-between; align-items: baseline; padding: 2px 4px 10px; }
+  .brand{ font-size: 14px; font-weight:700; letter-spacing: 0.14em; color: var(--brass); }
+  .brand small{ display:block; color: var(--ink); letter-spacing: 0.05em; font-size: 14px; margin-top:2px; }
+  .updated{ font-size:13px; font-weight:700; }
+  .grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .card{ display:block; color: inherit; text-decoration:none;
+    background: linear-gradient(180deg, #1c2537, #141b29); border: 1px solid #2c3850;
+    border-radius: 16px; padding: 12px 14px;
+    box-shadow: 0 14px 28px -18px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.04); }
+  a.card:hover{ border-color: var(--brass); }
+  .card-head{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .st-name{ font-size:17px; font-weight:800; }
+  .st-time{ font-size:12px; font-weight:700; color: var(--ink); white-space:nowrap; }
+  .st-time.stale{ color: var(--caution); }
+  .row{ display:flex; align-items:center; gap:12px; margin-top:8px; }
+  svg.compass{ width: 92px; height: 92px; flex: 0 0 auto; }
+  .dial-face{ fill: var(--dial); }
+  .dial-ring{ fill:none; stroke: var(--dial-line); stroke-width:2; }
+  .dir-label{ fill:#1c2537; font-size:20px; font-weight:800; }
+  .needle{ transition: transform 0.6s; transform-origin: 150px 150px; }
+  .needle-arrow{ fill: var(--brass); }
+  .hub{ fill: var(--navy-deep); stroke: var(--brass); stroke-width:3; }
+  .vals{ flex:1 1 auto; display:grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items:baseline; min-width:0; }
+  .vals .k{ font-size:12px; font-weight:700; }
+  .vals .v{ font-size:18px; font-weight:800; text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+  .vals .v small{ font-size:12px; font-weight:700; margin-left:2px; }
+  .badge{ display:inline-block; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight:800; margin-top:8px; }
+  .badge.calm{ background: rgba(111,168,201,0.18); color: var(--calm); border:1px solid rgba(111,168,201,0.4);}
+  .badge.good{ background: rgba(63,157,111,0.18); color: var(--good); border:1px solid rgba(63,157,111,0.4);}
+  .badge.caution{ background: rgba(217,147,47,0.18); color: var(--caution); border:1px solid rgba(217,147,47,0.4);}
+  .badge.alert{ background: rgba(201,79,62,0.18); color: var(--alert); border:1px solid rgba(201,79,62,0.4);}
+  .badge.none{ background: rgba(154,163,178,0.15); color: var(--ink-dim); border:1px solid rgba(154,163,178,0.35);}
+  .spark-title{ display:flex; justify-content:space-between; font-size:12px; font-weight:700; margin-top:10px; }
+  .legend i{ display:inline-block; width:10px; height:3px; border-radius:2px; margin: 0 3px 2px 8px; vertical-align:middle; }
+  canvas.spark{ width:100%; height:70px; display:block; margin-top:4px; }
+  .card.stale .vals, .card.stale svg.compass{ opacity: 0.45; }  /* 古いデータは薄く表示 */
+  .note{ font-size: 13px; font-weight:700; text-align:center; line-height:1.5; padding: 14px 6px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">WIND MONITOR<small>全地点の現在の風</small></div>
+    <div class="updated" id="updated">読み込み中…</div>
+  </header>
+
+  <div class="grid" id="grid"></div>
+
+  <p class="note">各地点をタップすると、詳しいグラフのページを開きます。数値は目安であり、実際のフライト判断はご自身の技量と現地状況の確認に基づいて行ってください。</p>
+</div>
+
+<script>
+// ============================================================================
+// 設定
+// ============================================================================
+const GAS_URL = "https://script.google.com/macros/s/AKfycbzlDXodjK9Q2NcajDFSxxXvMRgftyXFQQOfegvHewEz7ju_HV7zhZqaM2OVJsE6_KH9_A/exec";
+
+// 表示する地点（並び順のとおりに表示）。page は詳しいページ（無ければ null）
+const STATIONS = [
+  { id: "3", name: "神の倉テイクオフ", page: "index.html" },
+  { id: "2", name: "荒谷山テイクオフ", page: "station2.html" },
+  { id: "1", name: "神の倉ランディング", page: null },
+];
+
+const REFRESH_MS   = 60 * 1000;        // 現在値は1分ごとに更新
+const SPARK_MS     = 5 * 60 * 1000;    // グラフ（5分平均）は5分ごとに取り直せば十分
+const SPARK_POINTS = 72;               // 小さなグラフに使う5分平均の点数（72点＝6時間）
+const STALE_MS     = 20 * 60 * 1000;   // これより古いデータは「更新が止まっている」とみなす
+const LEVEL = { goodFrom: 1.5, caution: 5, alert: 8 };  // 詳しいページの初期値と同じ
+
+// ============================================================================
+// 共通の小さな関数
+// ============================================================================
+function num(v){
+  return (v !== undefined && v !== null && v !== "" && isFinite(Number(v))) ? Number(v) : null;
+}
+function parseTime(s){
+  const m = String(s).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+  if (!m) return null;
+  return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]).getTime();
+}
+function degToCardinalJa(deg){
+  const dirs = ["北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"];
+  return dirs[Math.round(deg / 22.5) % 16];
+}
+function classify(avs){
+  if (avs === null) return { cls: "none", label: "データなし" };
+  if (avs < LEVEL.goodFrom) return { cls: "calm", label: "穏やか" };
+  if (avs < LEVEL.caution)  return { cls: "good", label: "良好" };
+  if (avs < LEVEL.alert)    return { cls: "caution", label: "やや強い風・注意" };
+  return { cls: "alert", label: "強風・警戒" };
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+async function getJson(params){
+  const url = `${GAS_URL}?${params}&_=${Date.now()}`;
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+
+// ============================================================================
+// カードを作る
+// ============================================================================
+function compassSvg(){
+  return `
+  <svg class="compass" viewBox="0 0 300 300" aria-hidden="true">
+    <circle class="dial-face" cx="150" cy="150" r="140"/>
+    <circle class="dial-ring" cx="150" cy="150" r="140"/>
+    <text class="dir-label" x="150" y="44" text-anchor="middle">北</text>
+    <text class="dir-label" x="258" y="158" text-anchor="middle">東</text>
+    <text class="dir-label" x="150" y="272" text-anchor="middle">南</text>
+    <text class="dir-label" x="42" y="158" text-anchor="middle">西</text>
+    <g class="needle"><polygon class="needle-arrow" points="150,46 136,168 150,148 164,168"/></g>
+    <circle class="hub" cx="150" cy="150" r="16"/>
+  </svg>`;
+}
+
+function buildCards(){
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  STATIONS.forEach(st => {
+    const el = document.createElement(st.page ? "a" : "div");
+    el.className = "card";
+    el.id = "card-" + st.id;
+    if (st.page) el.href = st.page;
+    el.innerHTML = `
+      <div class="card-head">
+        <div class="st-name">${escapeHtml(st.name)}</div>
+        <div class="st-time" data-f="time">--</div>
+      </div>
+      <div class="row">
+        ${compassSvg()}
+        <div class="vals">
+          <span class="k">風向</span><span class="v" data-f="dir">--</span>
+          <span class="k">平均風速</span><span class="v" data-f="avs">-- <small>m/s</small></span>
+          <span class="k">最大瞬間</span><span class="v" data-f="mxs">-- <small>m/s</small></span>
+          <span class="k">電源電圧</span><span class="v" data-f="bat">-- <small>V</small></span>
+        </div>
+      </div>
+      <div class="badge none" data-f="badge">読み込み中</div>
+      <div class="spark-title">
+        <span>直近6時間の風速</span>
+        <span class="legend"><i style="background:#5b8dd6"></i>平均<i style="background:#d65b5b"></i>最大瞬間</span>
+      </div>
+      <canvas class="spark" data-f="spark"></canvas>`;
+    grid.appendChild(el);
+  });
+}
+
+function field(id, f){ return document.querySelector(`#card-${id} [data-f="${f}"]`); }
+
+// ============================================================================
+// 現在値（action=latest）
+// ============================================================================
+function showLatest(st, r){
+  const card = document.getElementById("card-" + st.id);
+  const t = r ? parseTime(r.created) : null;
+  const avs = r ? num(r.d2) : null;
+  const mxs = r ? num(r.d1) : null;
+  const avd = r ? num(r.d3) : null;
+  const bat = r ? num(r.d4) : null;
+
+  const timeEl = field(st.id, "time");
+  if (t){
+    const stale = Date.now() - t > STALE_MS;
+    timeEl.textContent = (stale ? "最終受信 " : "") +
+      new Date(t).toLocaleString("ja-JP", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" });
+    timeEl.classList.toggle("stale", stale);
+  } else {
+    timeEl.textContent = "データなし";
+    timeEl.classList.remove("stale");
+  }
+
+  const needle = card.querySelector(".needle");
+  if (avd !== null){
+    const d = ((avd % 360) + 360) % 360;
+    needle.style.transform = `rotate(${d}deg)`;
+    needle.style.visibility = "visible";
+    field(st.id, "dir").textContent = `${degToCardinalJa(d)} ${Math.round(d)}°`;
+  } else {
+    needle.style.visibility = "hidden";   // 風向がわからないときは針を出さない
+    field(st.id, "dir").textContent = "--";
+  }
+  field(st.id, "avs").innerHTML = (avs !== null ? avs.toFixed(1) : "--") + " <small>m/s</small>";
+  field(st.id, "mxs").innerHTML = (mxs !== null ? mxs.toFixed(1) : "--") + " <small>m/s</small>";
+  field(st.id, "bat").innerHTML = (bat !== null ? bat.toFixed(2) : "--") + " <small>V</small>";
+
+  // 古いデータのときは風の評価を出さない（今の風と誤解されないように）
+  const stale = !t || Date.now() - t > STALE_MS;
+  card.classList.toggle("stale", stale);
+  const lv = stale ? { cls: "none", label: t ? "更新停止中" : "データなし" } : classify(avs);
+  const badge = field(st.id, "badge");
+  badge.className = "badge " + lv.cls;
+  badge.textContent = lv.label;
+}
+
+// ============================================================================
+// 小さなグラフ（action=read の5分平均）
+// ============================================================================
+function drawSpark(st, rows){
+  const canvas = field(st.id, "spark");
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 280, h = canvas.clientHeight || 70;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const pts = (rows || []).map(r => ({ t: parseTime(r.created), avs: num(r.d2), mxs: num(r.d1) }))
+                          .filter(p => p.t !== null).sort((a, b) => a.t - b.t);
+  ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.fillStyle = "#9aa3b2";
+  if (pts.length < 2){
+    ctx.fillText("データが足りません", 4, h / 2);
+    return;
+  }
+  // グラフは「今から6時間前まで」。その間にデータがなければ何も描かない
+  const tMax = Date.now();
+  const tMin = tMax - 6 * 60 * 60 * 1000;
+  if (pts[pts.length - 1].t < tMin){
+    ctx.fillText("直近6時間のデータはありません", 4, h / 2);
+    return;
+  }
+  const view = pts.filter(p => p.t >= tMin && p.t <= tMax);
+  const vals = view.flatMap(p => [p.avs, p.mxs]).filter(v => v !== null);
+  const vMax = Math.max(1, ...vals) * 1.15;
+  const padL = 26, padB = 2, padT = 4;
+
+  // 目盛り（0と最大）
+  ctx.strokeStyle = "#263048"; ctx.lineWidth = 1;
+  [0, 1].forEach(f => {
+    const y = padT + (1 - f) * (h - padT - padB);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w, y); ctx.stroke();
+  });
+  ctx.fillStyle = "#eae6da";
+  ctx.fillText(vMax.toFixed(0), 2, padT + 9);
+  ctx.fillText("0", 2, h - padB - 1);
+
+  const x = t => padL + (t - tMin) / (tMax - tMin) * (w - padL);
+  const y = v => padT + (1 - v / vMax) * (h - padT - padB);
+  [["avs", "#5b8dd6"], ["mxs", "#d65b5b"]].forEach(([k, color]) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
+    let started = false, prevT = null;
+    view.forEach(p => {
+      // 15分以上データが空いたところは線をつながない
+      if (p[k] === null || (prevT !== null && p.t - prevT > 15 * 60 * 1000)) started = false;
+      if (p[k] === null) { prevT = p.t; return; }
+      if (!started){ ctx.moveTo(x(p.t), y(p[k])); started = true; }
+      else ctx.lineTo(x(p.t), y(p[k]));
+      prevT = p.t;
+    });
+    ctx.stroke();
+  });
+}
+
+// ============================================================================
+// 読み込み
+// ============================================================================
+const lastRows = {};   // 局ごとの直近のグラフ用データ（画面サイズが変わったときの描き直し用）
+
+let lastSparkMs = 0;   // 最後にグラフ用データを取った時刻
+
+async function refreshStation(st, withSpark){
+  try{
+    const r = await getJson(`action=latest&station=${encodeURIComponent(st.id)}`);
+    showLatest(st, (r && !r.error && r.created) ? r : null);
+  }catch(e){
+    showLatest(st, null);
+  }
+  if (!withSpark){
+    drawSpark(st, lastRows[st.id] || []);   // 時間の軸だけ進めて描き直す
+    return;
+  }
+  try{
+    const rows = await getJson(`station=${encodeURIComponent(st.id)}&n=${SPARK_POINTS}`);
+    lastRows[st.id] = Array.isArray(rows) ? rows : [];
+    drawSpark(st, lastRows[st.id]);
+  }catch(e){
+    drawSpark(st, []);
+  }
+}
+
+async function refreshAll(){
+  const withSpark = (Date.now() - lastSparkMs >= SPARK_MS);
+  if (withSpark) lastSparkMs = Date.now();
+  await Promise.all(STATIONS.map(st => refreshStation(st, withSpark)));
+  document.getElementById("updated").textContent =
+    "更新 " + new Date().toLocaleTimeString("ja-JP", { hour:"2-digit", minute:"2-digit" });
+}
+
+// 前の更新が終わってから次を予約する（GASの応答が遅くても更新が重ならないように）。
+// ページが見えていないあいだ（別のタブ・画面オフ）は更新しない。
+let timer = null;
+let running = false;
+async function loop(){
+  clearTimeout(timer);
+  if (running) return;            // 更新中なら重ねて走らせない（終わったあと次が予約される）
+  running = true;
+  try{
+    if (!document.hidden) await refreshAll();
+  } finally {
+    running = false;
+    timer = setTimeout(loop, REFRESH_MS);
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) loop();   // 見えるようになったらすぐ更新
+});
+
+buildCards();
+loop();
+// 画面サイズが変わったら、取り直さずに手元のデータでグラフだけ描き直す
+window.addEventListener("resize", () => {
+  clearTimeout(window._rz);
+  window._rz = setTimeout(() => STATIONS.forEach(st => drawSpark(st, lastRows[st.id] || [])), 300);
+});
+</script>
+</body>
+</html>

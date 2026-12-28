@@ -44,9 +44,10 @@
   .needle-arrow{ fill: var(--brass); }
   .hub{ fill: var(--navy-deep); stroke: var(--brass); stroke-width:3; }
   .vals{ flex:1 1 auto; display:grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items:baseline; min-width:0; }
-  .vals .k{ font-size:12px; font-weight:700; }
+  .vals .k{ font-size:12px; font-weight:700; white-space:nowrap; }
   .vals .v{ font-size:18px; font-weight:800; text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
   .vals .v small{ font-size:12px; font-weight:700; margin-left:2px; }
+  .vals .chg-stop{ font-size:11px; font-weight:800; color: var(--caution); margin-left:6px; }
   .badge{ display:inline-block; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight:800; margin-top:8px; }
   .badge.calm{ background: rgba(111,168,201,0.18); color: var(--calm); border:1px solid rgba(111,168,201,0.4);}
   .badge.good{ background: rgba(63,157,111,0.18); color: var(--good); border:1px solid rgba(63,157,111,0.4);}
@@ -160,6 +161,8 @@ function buildCards(){
           <span class="k">平均風速</span><span class="v" data-f="avs">-- <small>m/s</small></span>
           <span class="k">最大瞬間</span><span class="v" data-f="mxs">-- <small>m/s</small></span>
           <span class="k">電源電圧</span><span class="v" data-f="bat">-- <small>V</small></span>
+          <!-- 電池温度・充電状態：データを送ってくる局だけ表示。それ以外は隠れたまま -->
+          <span class="k" data-f="tmpLabel" style="display:none">電池温度</span><span class="v" data-f="tmp" style="display:none">-- <small>℃</small></span>
         </div>
       </div>
       <div class="badge none" data-f="badge">読み込み中</div>
@@ -184,6 +187,8 @@ function showLatest(st, r){
   const mxs = r ? num(r.d1) : null;
   const avd = r ? num(r.d3) : null;
   const bat = r ? num(r.d4) : null;
+  const tmp = r ? num(r.tmp) : null;   // 電池温度
+  const chg = r ? num(r.chg) : null;   // 1=充電許可 / 0=充電停止
 
   const timeEl = field(st.id, "time");
   if (t){
@@ -209,6 +214,13 @@ function showLatest(st, r){
   field(st.id, "avs").innerHTML = (avs !== null ? avs.toFixed(1) : "--") + " <small>m/s</small>";
   field(st.id, "mxs").innerHTML = (mxs !== null ? mxs.toFixed(1) : "--") + " <small>m/s</small>";
   field(st.id, "bat").innerHTML = (bat !== null ? bat.toFixed(2) : "--") + " <small>V</small>";
+
+  // 電池温度・充電状態（詳しいページと同じ。どちらのデータも無い局では行ごと隠す）
+  const showTmp = (tmp !== null || chg !== null);
+  field(st.id, "tmp").innerHTML = (tmp !== null ? tmp.toFixed(1) : "--") + " <small>℃</small>" +
+    (chg === 0 ? '<span class="chg-stop">充電停止</span>' : "");
+  field(st.id, "tmpLabel").style.display = showTmp ? "" : "none";
+  field(st.id, "tmp").style.display = showTmp ? "" : "none";
 
   // 古いデータのときは風の評価を出さない（今の風と誤解されないように）
   const stale = !t || Date.now() - t > STALE_MS;

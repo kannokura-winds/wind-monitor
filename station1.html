@@ -35,24 +35,26 @@
   .top-row{ display:flex; align-items:center; gap:10px; margin-top: 8px; }
   .compass-col{ flex: 0 0 auto; display:flex; flex-direction:column; align-items:center; }
   .info-col{ flex: 1 1 auto; display:flex; flex-direction:column; justify-content:center; gap:7px; min-width:0; }
-  .info-row{ display:flex; justify-content:space-between; align-items:baseline; gap:6px;
+  .info-row{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:0 6px;
     border-bottom:1px solid #232d42; padding-bottom:6px; white-space:nowrap; }
   .info-row:last-child{ border-bottom:none; padding-bottom:0; }
   .info-row-label{ font-size:12px; font-weight:700; color: var(--ink); letter-spacing:0.02em; flex:0 0 auto; }
-  .info-row-val{ font-size:18px; font-weight:800; color: var(--ink); font-variant-numeric: tabular-nums; flex:0 0 auto; }
+  .info-row-val{ margin-left:auto; font-size:18px; font-weight:800; color: var(--ink); font-variant-numeric: tabular-nums; flex:0 0 auto; }
   .info-row-val .unit{ font-size:12px; color: var(--ink); font-weight:700; margin-left:2px; }
   .info-row-val .chg-stop{ font-size:11px; font-weight:800; color: var(--caution); margin-left:6px; }
   .dial-wrap{ display:flex; justify-content:center; margin: 0; }
-  svg#compass{ width: 124px; max-width: 124px; height:auto; flex: 0 0 auto; }
+  svg#compass{ width: 160px; max-width: 160px; height:auto; flex: 0 0 auto; }
   .dial-face{ fill: var(--dial); }
   .dial-ring{ fill:none; stroke: var(--dial-line); }
   .tick-major{ stroke:#2b3648; stroke-width:2.5; }
   .tick-minor{ stroke:#2b3648; stroke-width:1.2; opacity:0.6; }
   /* コンパス内の文字は明るいダイヤル盤(--dial)の上に乗るため、白ではなく濃色のまま高コントラストを維持 */
   .dir-label{ fill:#1c2537; font-size:36px; font-weight:800; font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
-  .needle{ transition: transform 0.6s cubic-bezier(.34,1.4,.64,1); transform-origin: 150px 150px; }
-  .needle-arrow{ fill: var(--brass); }
-  .hub{ fill: var(--navy-deep); stroke: var(--brass); stroke-width:2; }
+  .needle{ transition: transform 0.6s cubic-bezier(.34,1.4,.64,1); transform-origin: 0 0; }
+  .needle-arrow{ fill: var(--brass); stroke: var(--navy-deep); stroke-width:3; stroke-linejoin:round; }
+  .dial-key{ fill:#1c2537; font-size:26px; font-weight:800; font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+  .dial-val{ fill:#1c2537; font-weight:800; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  @media (max-width: 359px){ svg#compass{ width: 136px; } }
   .dir-word{ text-align:center; font-size:14px; font-weight:700; color: var(--ink); margin-top: 2px; }
   .dir-word b{ color: var(--ink); font-size:16px; }
   .speed-row{ display:flex; align-items:flex-end; justify-content:center; gap:10px; margin-top: 14px; }
@@ -76,6 +78,7 @@
   .legend i{ width:10px; height:3px; border-radius:2px; display:inline-block; }
   canvas.chart{ width:100%; height:100%; display:block; }
   .chart-panel{ display:flex; flex-direction:column; overflow:hidden; }
+  .chart-panel.small{ height: 140px; }  /* 電圧は低いグラフにする */
   .chart-canvas-wrap{ flex: 1 1 auto; min-height:0; position:relative; }
   .meta{ display:flex; justify-content: space-between; font-size:13px; font-weight:700; color: var(--ink); padding: 0 4px; }
   .note{ font-size: 13px; font-weight:700; color: var(--ink); text-align:center; line-height:1.5; padding: 0 6px; }
@@ -115,20 +118,25 @@
     <div class="top-row">
       <div class="compass-col">
         <div class="dial-wrap">
-          <svg id="compass" viewBox="0 0 300 300">
+          <svg id="compass" viewBox="0 0 372 372"><g transform="translate(36 36)">
             <circle class="dial-face" cx="150" cy="150" r="140"/>
             <circle class="dial-ring" cx="150" cy="150" r="140" stroke-width="2"/>
             <circle class="dial-ring" cx="150" cy="150" r="118" stroke-width="1"/>
             <g id="ticks"></g>
-            <g class="needle" id="needle">
-              <polygon class="needle-arrow" points="150,36 138,168 150,148 162,168"/>
-            </g>
-            <circle class="hub" cx="150" cy="150" r="15"/>
-            <!-- 方角の文字は、針と重なっても読めるように針より手前に描く -->
+            <!-- 矢印は文字盤の外側から中心へ向かう。風が吹いてくる方角の位置に出る -->
+            <g transform="translate(150 150)"><g class="needle" id="needle">
+              <polygon class="needle-arrow" points="-9,-184 9,-184 9,-158 25,-158 0,-116 -25,-158 -9,-158"/>
+            </g></g>
             <text class="dir-label" x="150" y="67" text-anchor="middle">北</text>
             <text class="dir-label" x="246" y="163" text-anchor="middle">東</text>
             <text class="dir-label" x="150" y="259" text-anchor="middle">南</text>
             <text class="dir-label" x="54" y="163" text-anchor="middle">西</text>
+            <!-- 中央：平均風速と最大瞬間風速（m/s） -->
+            <text class="dial-key" x="150" y="99" text-anchor="middle">平均</text>
+            <text class="dial-val" x="150" y="143" text-anchor="middle" font-size="52" id="dialAvs">--</text>
+            <text class="dial-key" x="150" y="176" text-anchor="middle">最大</text>
+            <text class="dial-val" x="150" y="213" text-anchor="middle" font-size="42" id="dialMax">--</text>
+            </g>
           </svg>
         </div>
         <div class="dir-word">平均風向<br><b id="cardinalWord">--</b> <b id="degText">--°</b> から</div>
@@ -181,7 +189,7 @@
     <div class="chart-canvas-wrap"><canvas class="chart" id="chartSpeed"></canvas></div>
   </div>
 
-  <div class="panel chart-panel">
+  <div class="panel chart-panel small">
     <div class="chart-title">
       <h4>電圧の推移</h4>
       <div class="legend"><span><i style="background:#8fd67a"></i>電源電圧</span></div>
@@ -268,6 +276,8 @@ let buffer = []; // [{t, mxs, avs, avd, bat, rssi, tmp, chg}]  ascending by time
 const els = {
   needle: document.getElementById("needle"),
   degText: document.getElementById("degText"),
+  dialAvs: document.getElementById("dialAvs"),
+  dialMax: document.getElementById("dialMax"),
   cardinalWord: document.getElementById("cardinalWord"),
   badge: document.getElementById("badge"),
   status: document.getElementById("status"),
@@ -285,13 +295,13 @@ const els = {
 };
 
 // コンパスの入っているパネル（compassPanel）の実際の高さを測り、
-// 3つのグラフパネル（.chart-panel）の高さをそれに合わせる
+// 風向・風速のグラフパネル（.small 以外の .chart-panel）の高さをそれに合わせる
 function syncChartPanelHeights(){
   const compassPanel = document.getElementById("compassPanel");
   if (!compassPanel) return;
   const targetHeight = compassPanel.getBoundingClientRect().height;
   if (!targetHeight) return;
-  document.querySelectorAll(".chart-panel").forEach(panel => {
+  document.querySelectorAll(".chart-panel:not(.small)").forEach(panel => {
     panel.style.height = targetHeight + "px";
   });
 }
@@ -492,9 +502,16 @@ function updateInfoPanel(latest){
   if (latest.avd !== null && latest.avd !== undefined){
     const dirDeg = ((latest.avd % 360) + 360) % 360;
     els.needle.style.transform = `rotate(${dirDeg}deg)`;
+    els.needle.style.visibility = "visible";
     els.degText.textContent = Math.round(dirDeg) + "°";
     els.cardinalWord.textContent = degToCardinalJa(dirDeg);
+  } else {
+    els.needle.style.visibility = "hidden";   // 風向がわからないときは矢印を出さない
+    els.degText.textContent = "--°";
+    els.cardinalWord.textContent = "--";
   }
+  els.dialAvs.textContent = latest.avs !== null ? latest.avs.toFixed(1) : "--";
+  els.dialMax.textContent = latest.mxs !== null ? latest.mxs.toFixed(1) : "--";
 
   const unitLabel = "m/s";
 

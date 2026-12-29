@@ -36,18 +36,21 @@
   .st-time{ font-size:12px; font-weight:700; color: var(--ink); white-space:nowrap; }
   .st-time.stale{ color: var(--caution); }
   .row{ display:flex; align-items:center; gap:12px; margin-top:8px; }
-  svg.compass{ width: 92px; height: 92px; flex: 0 0 auto; }
+  svg.compass{ width: 152px; height: 152px; flex: 0 0 auto; }
   .dial-face{ fill: var(--dial); }
   .dial-ring{ fill:none; stroke: var(--dial-line); stroke-width:2; }
-  .dir-label{ fill:#1c2537; font-size:44px; font-weight:800; }
-  .needle{ transition: transform 0.6s; transform-origin: 150px 150px; }
-  .needle-arrow{ fill: var(--brass); }
-  .hub{ fill: var(--navy-deep); stroke: var(--brass); stroke-width:3; }
+  .dir-label{ fill:#1c2537; font-size:36px; font-weight:800; }
+  .tick-major{ stroke:#2b3648; stroke-width:2.5; }
+  .tick-minor{ stroke:#2b3648; stroke-width:1.2; opacity:0.6; }
+  .dial-key{ fill:#1c2537; font-size:26px; font-weight:800; }
+  .dial-val{ fill:#1c2537; font-weight:800; font-variant-numeric: tabular-nums; }
+  .needle{ transition: transform 0.6s; transform-origin: 0 0; }
+  .needle-arrow{ fill: var(--brass); stroke: var(--navy-deep); stroke-width:3; stroke-linejoin:round; }
   .vals{ flex:1 1 auto; display:grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items:baseline; min-width:0; }
   .vals .k{ font-size:12px; font-weight:700; white-space:nowrap; }
   .vals .v{ font-size:18px; font-weight:800; text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
   .vals .v small{ font-size:12px; font-weight:700; margin-left:2px; }
-  .vals .chg-stop{ font-size:11px; font-weight:800; color: var(--caution); margin-left:6px; }
+  @media (max-width: 359px){ svg.compass{ width: 120px; height: 120px; } .row{ gap:6px; } .vals{ gap: 3px 4px; } .vals .v{ font-size:16px; } }
   .badge{ display:inline-block; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight:800; margin-top:8px; }
   .badge.calm{ background: rgba(111,168,201,0.18); color: var(--calm); border:1px solid rgba(111,168,201,0.4);}
   .badge.good{ background: rgba(63,157,111,0.18); color: var(--good); border:1px solid rgba(63,157,111,0.4);}
@@ -56,7 +59,8 @@
   .badge.none{ background: rgba(154,163,178,0.15); color: var(--ink-dim); border:1px solid rgba(154,163,178,0.35);}
   .spark-title{ display:flex; justify-content:space-between; font-size:12px; font-weight:700; margin-top:10px; }
   .legend i{ display:inline-block; width:10px; height:3px; border-radius:2px; margin: 0 3px 2px 8px; vertical-align:middle; }
-  canvas.spark{ width:100%; height:70px; display:block; margin-top:4px; }
+  canvas.spark{ width:100%; height:80px; display:block; margin-top:4px; }
+  canvas.spark.dir{ height:100px; }
   .card.stale .vals, .card.stale svg.compass{ opacity: 0.45; }  /* 古いデータは薄く表示 */
   .note{ font-size: 13px; font-weight:700; text-align:center; line-height:1.5; padding: 14px 6px 0; }
 </style>
@@ -127,19 +131,35 @@ async function getJson(params){
 // ============================================================================
 // カードを作る
 // ============================================================================
+// 文字盤は詳しいページ（index.html など）と同じデザイン
+function dialTicks(){
+  let out = "";
+  for (let deg = 0; deg < 360; deg += 10){
+    const major = deg % 30 === 0;
+    out += `<line class="${major ? "tick-major" : "tick-minor"}" x1="150" y1="10" x2="150" y2="${major ? 28 : 20}" transform="rotate(${deg} 150 150)"/>`;
+  }
+  return out;
+}
+
 function compassSvg(){
   return `
-  <svg class="compass" viewBox="0 0 300 300" aria-hidden="true">
+  <svg class="compass" viewBox="0 0 372 372" aria-hidden="true"><g transform="translate(36 36)">
     <circle class="dial-face" cx="150" cy="150" r="140"/>
     <circle class="dial-ring" cx="150" cy="150" r="140"/>
-    <g class="needle"><polygon class="needle-arrow" points="150,46 136,168 150,148 164,168"/></g>
-    <circle class="hub" cx="150" cy="150" r="16"/>
-    <!-- 方角の文字は、針と重なっても読めるように針より手前に描く -->
-    <text class="dir-label" x="150" y="60" text-anchor="middle">北</text>
-    <text class="dir-label" x="256" y="166" text-anchor="middle">東</text>
-    <text class="dir-label" x="150" y="272" text-anchor="middle">南</text>
-    <text class="dir-label" x="44" y="166" text-anchor="middle">西</text>
-  </svg>`;
+    <circle class="dial-ring" cx="150" cy="150" r="118" style="stroke-width:1"/>
+    ${dialTicks()}
+    <!-- 矢印は文字盤の外側から中心へ向かう。風が吹いてくる方角の位置に出る -->
+    <g transform="translate(150 150)"><g class="needle"><polygon class="needle-arrow" points="-9,-184 9,-184 9,-158 25,-158 0,-116 -25,-158 -9,-158"/></g></g>
+    <text class="dir-label" x="150" y="67" text-anchor="middle">北</text>
+    <text class="dir-label" x="246" y="163" text-anchor="middle">東</text>
+    <text class="dir-label" x="150" y="259" text-anchor="middle">南</text>
+    <text class="dir-label" x="54" y="163" text-anchor="middle">西</text>
+    <!-- 中央：平均風速と最大瞬間風速（m/s） -->
+    <text class="dial-key" x="150" y="99" text-anchor="middle">平均</text>
+    <text class="dial-val" x="150" y="143" text-anchor="middle" font-size="52" data-f="dialAvs">--</text>
+    <text class="dial-key" x="150" y="176" text-anchor="middle">最大</text>
+    <text class="dial-val" x="150" y="213" text-anchor="middle" font-size="42" data-f="dialMax">--</text>
+  </g></svg>`;
 }
 
 function buildCards(){
@@ -161,12 +181,14 @@ function buildCards(){
           <span class="k">風向</span><span class="v" data-f="dir">--</span>
           <span class="k">平均風速</span><span class="v" data-f="avs">-- <small>m/s</small></span>
           <span class="k">最大瞬間</span><span class="v" data-f="mxs">-- <small>m/s</small></span>
-          <span class="k">電源電圧</span><span class="v" data-f="bat">-- <small>V</small></span>
-          <!-- 電池温度・充電状態：データを送ってくる局だけ表示。それ以外は隠れたまま -->
-          <span class="k" data-f="tmpLabel" style="display:none">電池温度</span><span class="v" data-f="tmp" style="display:none">-- <small>℃</small></span>
         </div>
       </div>
       <div class="badge none" data-f="badge">読み込み中</div>
+      <div class="spark-title">
+        <span>直近6時間の風向</span>
+        <span class="legend"><i style="background:#c9a961"></i>平均風向</span>
+      </div>
+      <canvas class="spark dir" data-f="sparkDir"></canvas>
       <div class="spark-title">
         <span>直近6時間の風速</span>
         <span class="legend"><i style="background:#5b8dd6"></i>平均<i style="background:#d65b5b"></i>最大瞬間</span>
@@ -187,9 +209,6 @@ function showLatest(st, r){
   const avs = r ? num(r.d2) : null;
   const mxs = r ? num(r.d1) : null;
   const avd = r ? num(r.d3) : null;
-  const bat = r ? num(r.d4) : null;
-  const tmp = r ? num(r.tmp) : null;   // 電池温度
-  const chg = r ? num(r.chg) : null;   // 1=充電許可 / 0=充電停止
 
   const timeEl = field(st.id, "time");
   if (t){
@@ -214,14 +233,8 @@ function showLatest(st, r){
   }
   field(st.id, "avs").innerHTML = (avs !== null ? avs.toFixed(1) : "--") + " <small>m/s</small>";
   field(st.id, "mxs").innerHTML = (mxs !== null ? mxs.toFixed(1) : "--") + " <small>m/s</small>";
-  field(st.id, "bat").innerHTML = (bat !== null ? bat.toFixed(2) : "--") + " <small>V</small>";
-
-  // 電池温度・充電状態（詳しいページと同じ。どちらのデータも無い局では行ごと隠す）
-  const showTmp = (tmp !== null || chg !== null);
-  field(st.id, "tmp").innerHTML = (tmp !== null ? tmp.toFixed(1) : "--") + " <small>℃</small>" +
-    (chg === 0 ? '<span class="chg-stop">充電停止</span>' : "");
-  field(st.id, "tmpLabel").style.display = showTmp ? "" : "none";
-  field(st.id, "tmp").style.display = showTmp ? "" : "none";
+  field(st.id, "dialAvs").textContent = avs !== null ? avs.toFixed(1) : "--";
+  field(st.id, "dialMax").textContent = mxs !== null ? mxs.toFixed(1) : "--";
 
   // 古いデータのときは風の評価を出さない（今の風と誤解されないように）
   const stale = !t || Date.now() - t > STALE_MS;
@@ -235,14 +248,53 @@ function showLatest(st, r){
 // ============================================================================
 // 小さなグラフ（action=read の5分平均）
 // ============================================================================
-function drawSpark(st, rows){
-  const canvas = field(st.id, "spark");
+function sparkContext(canvas){
   const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth || 280, h = canvas.clientHeight || 70;
+  const w = canvas.clientWidth || 280, h = canvas.clientHeight || 80;
   canvas.width = w * dpr; canvas.height = h * dpr;
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+
+function drawSparks(st, rows){
+  drawDirSpark(st, rows);
+  drawSpark(st, rows);
+}
+
+// 風向の推移。縦軸の並び（下から 北・東・南・西・北）は詳しいページと同じ
+function drawDirSpark(st, rows){
+  const { ctx, w, h } = sparkContext(field(st.id, "sparkDir"));
+  const tMax = Date.now();
+  const tMin = tMax - 6 * 60 * 60 * 1000;
+  const pts = (rows || []).map(r => ({ t: parseTime(r.created), avd: num(r.d3) }))
+                          .filter(p => p.t !== null && p.avd !== null && p.t >= tMin && p.t <= tMax);
+  ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.fillStyle = "#9aa3b2";
+  if (pts.length === 0){
+    ctx.fillText("直近6時間のデータはありません", 4, h / 2);
+    return;
+  }
+  const padL = 26, padB = 7, padT = 7;
+  ctx.strokeStyle = "#263048"; ctx.lineWidth = 1;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#eae6da";
+  ["北", "東", "南", "西", "北"].forEach((label, i) => {
+    const y = padT + (1 - i / 4) * (h - padT - padB);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w, y); ctx.stroke();
+    ctx.fillText(label, 4, y);
+  });
+  ctx.fillStyle = "#c9a961";
+  pts.forEach(p => {
+    const x = padL + (p.t - tMin) / (tMax - tMin) * (w - padL);
+    const y = padT + (1 - (((p.avd % 360) + 360) % 360) / 360) * (h - padT - padB);
+    ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+function drawSpark(st, rows){
+  const { ctx, w, h } = sparkContext(field(st.id, "spark"));
 
   const pts = (rows || []).map(r => ({ t: parseTime(r.created), avs: num(r.d2), mxs: num(r.d1) }))
                           .filter(p => p.t !== null).sort((a, b) => a.t - b.t);
@@ -306,15 +358,15 @@ async function refreshStation(st, withSpark){
     showLatest(st, null);
   }
   if (!withSpark){
-    drawSpark(st, lastRows[st.id] || []);   // 時間の軸だけ進めて描き直す
+    drawSparks(st, lastRows[st.id] || []);   // 時間の軸だけ進めて描き直す
     return;
   }
   try{
     const rows = await getJson(`station=${encodeURIComponent(st.id)}&n=${SPARK_POINTS}`);
     lastRows[st.id] = Array.isArray(rows) ? rows : [];
-    drawSpark(st, lastRows[st.id]);
+    drawSparks(st, lastRows[st.id]);
   }catch(e){
-    drawSpark(st, []);
+    drawSparks(st, []);
   }
 }
 
@@ -350,7 +402,7 @@ loop();
 // 画面サイズが変わったら、取り直さずに手元のデータでグラフだけ描き直す
 window.addEventListener("resize", () => {
   clearTimeout(window._rz);
-  window._rz = setTimeout(() => STATIONS.forEach(st => drawSpark(st, lastRows[st.id] || [])), 300);
+  window._rz = setTimeout(() => STATIONS.forEach(st => drawSparks(st, lastRows[st.id] || [])), 300);
 });
 </script>
 </body>
